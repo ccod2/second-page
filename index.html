@@ -21,6 +21,8 @@ button{font:inherit;font-size:1.1rem;font-weight:600;min-height:48px;padding:10p
 button.sub{background:#37474f;color:#eceff1}
 button:disabled{background:#37474f;color:#78909c;cursor:default}
 .box button{display:block;width:100%;margin-top:12px}
+.chkrow{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:1rem;cursor:pointer}
+.chkrow input{width:20px;height:20px;margin:0;flex:0 0 auto}
 .msg{min-height:1.4em;margin:12px 0 0;color:#ff8a80;text-align:center;overflow-wrap:anywhere}
 .hint{margin:12px 0 0;color:#b0bec5;text-align:center;overflow-wrap:anywhere}
 .code{font-size:2.6rem;font-weight:700;letter-spacing:.25em;text-align:center;margin:4px 0 16px;padding-left:.25em}
@@ -87,7 +89,14 @@ button.off{opacity:.45}
 #sheet .sendbtns{margin-top:6px}
 #sendhint{margin:2px 0}
 }
-#overlay-disc,#overlay-msg{position:absolute;inset:0;display:none;overflow:auto;background:rgba(16,32,39,.96);z-index:10}
+#overlay-disc,#overlay-msg,#overlay-tquit{position:absolute;inset:0;display:none;overflow:auto;background:rgba(16,32,39,.96);z-index:10}
+#overlay-tquit.active{display:flex}
+#tutobox{position:absolute;top:6px;left:6px;right:6px;z-index:6;background:rgba(16,32,39,.95);border:1px solid #4fc3f7;border-radius:10px;padding:8px 10px;max-height:52%;overflow:auto}
+#tutobox.collapsed #tutobody{display:none}
+#tutohead{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tutomini{min-height:0;padding:7px 12px;font-size:.95rem;font-weight:600;background:#37474f;color:#eceff1;border-radius:8px;width:auto;margin:0}
+#tutobody{margin-top:8px;font-size:1rem;line-height:1.45;white-space:pre-line}
+#tutobody .tbtn{display:block;width:100%;margin-top:10px;background:#4fc3f7;color:#102027}
 #overlay-msg{z-index:9}
 #overlay-disc.active,#overlay-msg.active{display:flex}
 </style>
@@ -99,12 +108,14 @@ button.off{opacity:.45}
     <div id="subtitle"></div>
     <button id="btn-go-create">방 만들기</button>
     <button id="btn-go-join" class="sub">방 들어가기</button>
+    <button id="btn-tuto" class="sub">튜토리얼</button>
   </div><div id="appver" class="ver"></div></div>
 
   <div id="screen-create" class="screen center"><div class="box">
     <h2>방 만들기</h2>
     <label for="in-name-c">이름</label>
     <input id="in-name-c" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label id="lab-auto" class="chkrow"><input id="chk-auto" type="checkbox"> 자동 매칭 허용</label>
     <button id="btn-create">방 만들기</button>
     <button id="btn-back-c" class="sub">뒤로</button>
     <p id="msg-create" class="msg"></p>
@@ -117,6 +128,7 @@ button.off{opacity:.45}
     <label for="in-code">방 코드</label>
     <input id="in-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="btn-join">들어가기</button>
+    <button id="btn-auto" class="sub">자동 매칭</button>
     <button id="btn-back-j" class="sub">로비로</button>
     <p id="msg-join" class="msg"></p>
   </div></div>
@@ -136,6 +148,10 @@ button.off{opacity:.45}
     <div id="mapwrap">
       <canvas id="map"></canvas>
       <div id="toast"></div>
+      <div id="tutobox" style="display:none">
+        <div id="tutohead"><button id="tutotoggle" class="tutomini">안내 ▾</button><button id="btn-tuto-quit" class="tutomini">튜토리얼 끝내기</button></div>
+        <div id="tutobody"></div>
+      </div>
       <div id="sheet">
         <div class="row"><div id="landname"></div><button id="btn-close" class="sub close">닫기</button></div>
         <div id="owner"></div>
@@ -181,6 +197,12 @@ button.off{opacity:.45}
     <button id="btn-msg-ok" style="display:block;width:100%;margin-top:12px">확인</button>
   </div></div>
 
+  <div id="overlay-tquit"><div class="box" style="margin:auto;width:100%;max-width:420px;padding:20px">
+    <h2>튜토리얼을 끝낼까요?</h2>
+    <button id="btn-tquit-yes" style="width:100%;margin-top:16px">확인</button>
+    <button id="btn-tquit-no" class="sub" style="width:100%;margin-top:12px">취소</button>
+  </div></div>
+
   <div id="overlay-disc"><div class="box" style="margin:auto;width:100%;max-width:420px;padding:20px">
     <h2>연결이 끊겼습니다</h2>
     <p class="hint">게임을 처음부터 다시 시작해 주세요.</p>
@@ -209,7 +231,7 @@ const SELECT_STROKE_PX = 3;        // 선택한 땅 테두리 굵기
 const COLOR_SEA = '#1b262c';
 const COLOR_LAND_NONE = '#cfd8dc'; // 주인 없는 땅
 const GAME_NAME = '나라키우기';    // 게임 이름
-const GAME_VERSION = 'v0.0.7';     // 로비에 보이는 버전
+const GAME_VERSION = 'v0.0.8';     // 로비에 보이는 버전
 const GAME_SUBTITLE = '한반도 전쟁'; // 로비의 부제
 const COLOR_LAND_STROKE = '#455a64';
 const COLOR_SELECT_STROKE = '#ffffff';
@@ -235,7 +257,8 @@ const NAME_MAX_LENGTH = 8;         // 이름 최대 글자 수
 const ROOM_CODE_LENGTH = 5;        // 방 코드 길이
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 글자(0, O, 1, I) 제외
 const ROOM_ID_PREFIX = 'narakiugi-v0-'; // 접속 서버에서 방을 구분하는 앞 글자
-const ROOM_CREATE_RETRY = 5;       // 방 코드가 겹칠 때 다시 만드는 횟수
+const ROOM_SLOTS = 50;             // 방 번호는 1번부터 이 번호까지 (방 N번의 PeerJS ID = 접두어 + 번호, 코드도 번호 그대로)
+const AUTO_MATCH_TIMEOUT_MS = 3000;// 자동 매칭에서 각 방 상태를 기다리는 시간 (응답 없으면 빈 방으로 보고 넘어감)
 const PEER_OPTIONS = {};           // PeerJS 접속 설정 (비우면 PeerJS 기본 서버 사용)
 // --- 연결 ---
 const JOIN_TIMEOUT_MS = 12000;     // 방 들어가기 대기 시간
@@ -280,6 +303,13 @@ const AIR_LAUNCH_COST = 10;            // 공군 출격 한 번의 비용 (나�
 // --- 항구·물길 (임시값) ---
 const HARBOR_COST = 30;                // 항구 한 개 짓는 비용 (나키)
 const ISLAND_LAND_IDS = ['S39', 'dokdo']; // 섬 (처음부터 항구가 하나씩 있는 땅): 제주, 독도
+const ISLAND_NAKI_MULT = 3;            // 섬(제주·독도)의 나키 쌓이는 속도·한도 배수 (수도로 골라도 곱함)
+const BUSAN_LAND_ID = 'S21';           // 부산광역시 (일반 판에서 처음부터 항구가 하나 있는 땅)
+// --- 튜토리얼(연습 판) 전용 배수. 일반 판(st.tuto 아님)에는 영향 없음 ---
+const TUTO_NAKI_MULT = 5;              // 연습 판: 나키 쌓이는 속도·한도에 곱함 (섬 3배와 겹치면 그냥 곱함 → 섬은 ×15)
+const TUTO_SOLDIER_MULT = 5;           // 연습 판: 육군 생성 속도에 곱함 (수도·점령지 모두, 램프는 그대로, 가짜 나라도 적용)
+const TUTO_COST_MULT = 0.2;            // 연습 판: 시대·항구·통로·미사일·해군·공군 비용에 곱함 (올림, 최소 1)
+const TUTO_INFO_SEC = 12;              // 연습 판: '마지막 줄' 설명을 보여 주는 시간 (초)
 const HARBOR_SNAP_KM = 5;              // 항구를 지을 수 있는 물 경계선 허용 거리 (정밀 배치용. 작게)
 const HARBOR_REACH_KM = 18;            // 그 땅이 바다·강에 닿는지(항구를 지을 수 있는 땅인지) 판정 거리
 const WATER_NAV_KM = 10;               // 해군 길이 강 선에서 이 거리 안이면 '강 선 위'로 인정 (바다는 격자로 판정)
@@ -293,7 +323,7 @@ const PASSAGE_TOUCH_KM = 14;           // 통로를 지을 선이 내 땅에 닿
 const TEXT_OUTLINE_PX = 3;             // 지도 위 해군·공군 숫자 글씨 윤곽선 굵기
 const HARBOR_DEST_KM = 25;             // 해군의 마지막 점이 이 거리 안의 항구에 도착한 것으로 봄
 const HARBOR_MARK_PX = 7;              // 지도 항구 표시 크기
-const NAVY_SEC_PER_KM = 0.15;          // 해군이 1km를 가는 데 걸리는 시간 (초). 육군(MOVE_SEC_PER_KM)과 따로 정함
+const NAVY_SEC_PER_KM = 0.1;           // 해군이 1km를 가는 데 걸리는 시간 (초). 육군(MOVE_SEC_PER_KM=0.15)의 1.5배 속도
 const AIR_SPEED_MULT = 3;              // 공군 속도 = 육군 속도 × 이 값
 const AIR_MEET_DIST_KM = 15;           // 공군끼리 이 거리 이내로 가까워지면 전투 (육군용 MEET_DIST_KM보다 넓게)
 const AIR_BOMB_RADIUS_KM = 40;         // 폭격 반경 (km)
@@ -498,6 +528,7 @@ function beginPlay(s) { // 시작지를 모두 고른 직후: 바로 게임 시�
   for (const id of Object.keys(s.picks)) g.cap[s.picks[id]] = id;
   for (const land of LANDS) g.gar[land.id] = s.picks[land.id] === undefined ? NEUTRAL_DEFENSE : START_TROOPS;
   for (const id of ISLAND_LAND_IDS) if (LAND_BY_ID[id]) g.harbor[id] = islandHarborPos(LAND_BY_ID[id]); // 섬은 기본 항구 하나
+  if (!s.tuto && LAND_BY_ID[BUSAN_LAND_ID]) g.harbor[BUSAN_LAND_ID] = islandHarborPos(LAND_BY_ID[BUSAN_LAND_ID]); // 일반 판: 부산도 기본 항구 하나 (연습 판은 제외)
   s.phase = 'play'; s.g = g;
 }
 const kmBetween = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by) * KM_PER_WORLD_UNIT;
@@ -534,13 +565,17 @@ function landRatio(st, id, T, startRatio, rampTicks) { // 그 땅의 값 ÷ 수�
   const age = Math.max(0, T - (st.g.born[id] || 0));
   return Math.min(1, startRatio + (1 - startRatio) * age / rampTicks);
 }
+const nakiMult = (st, id) => (ISLAND_LAND_IDS.includes(id) ? ISLAND_NAKI_MULT : 1) * (st.tuto ? TUTO_NAKI_MULT : 1); // 섬 3배 · 연습 판 5배 (겹치면 곱함)
+const soldierMult = st => st.tuto ? TUTO_SOLDIER_MULT : 1;                                 // 연습 판 육군 생성 배수
+const tutoCost = c => Math.max(1, Math.ceil(c * TUTO_COST_MULT));                          // 연습 판 비용 (올림, 최소 1)
+const payCost = (st, c) => st.tuto ? tutoCost(c) : c;                                     // 연습 판이면 비용에 배수 적용
 const spawnRatio = (st, id, T) => landRatio(st, id, T, CONQUEST_START_RATIO, RAMP_TICKS); // 병사 생성 속도 비율
-const spawnPerSec = (st, id, T) => SPAWN_PER_LAND / SPAWN_INTERVAL_SEC * spawnRatio(st, id, T); // 그 땅에서 초당 생기는 병사 수
+const spawnPerSec = (st, id, T) => SPAWN_PER_LAND / SPAWN_INTERVAL_SEC * spawnRatio(st, id, T) * soldierMult(st); // 그 땅에서 초당 생기는 병사 수
 function ownerSpawnPerSec(st, pid, T) { // 한 나라의 모든 땅의 초당 생성 수 합계
   let sum = 0; for (const id of Object.keys(st.picks)) if (st.picks[id] === pid) sum += spawnPerSec(st, id, T); return sum;
 }
-const moneyPerSec = (st, id, T) => MONEY_PER_SEC * landRatio(st, id, T, MONEY_START_RATIO, MONEY_RAMP_TICKS); // 그 땅에서 초당 쌓이는 나키
-const moneyLimit = (st, id, T) => MONEY_LIMIT_CAPITAL * landRatio(st, id, T, MONEY_LIMIT_START_RATIO, MONEY_LIMIT_RAMP_TICKS); // 그 땅에 쌓일 수 있는 나키 한도
+const moneyPerSec = (st, id, T) => MONEY_PER_SEC * landRatio(st, id, T, MONEY_START_RATIO, MONEY_RAMP_TICKS) * nakiMult(st, id); // 그 땅에서 초당 쌓이는 나키
+const moneyLimit = (st, id, T) => MONEY_LIMIT_CAPITAL * landRatio(st, id, T, MONEY_LIMIT_START_RATIO, MONEY_LIMIT_RAMP_TICKS) * nakiMult(st, id); // 그 땅에 쌓일 수 있는 나키 한도
 function accAt(st, id, T) { // 화면에 보일 "쌓인 나키": 마지막으로 받은 값부터 방장 시각 T까지 1칸 누적을 그대로 재현 (통신 없이 모든 폰이 같은 값)
   const g = st.g; if (!g || st.picks[id] === undefined) return 0;
   let cur = g.acc[id] || 0; const end = Math.floor(T), start = Math.max((g.tick || 0) + 1, end - 3000);
@@ -733,7 +768,7 @@ function simTick(st) { // 게임 시간을 1칸 진행. 바뀐 것이 있으면 
   g.blasts = g.blasts.filter(b => T - b.tick <= BLAST_TICKS * 3); // 표시 시간보다 길게 보존 (여러 칸을 한 번에 진행해도 폭발이 안 사라지게)
   if (st.phase === 'play') { // 병사와 나키 생기기: 주인 있는 땅마다 그 땅에 쌓임 (나키는 한도까지만)
     for (const id of Object.keys(st.picks)) {
-      g.prog[id] = (g.prog[id] || 0) + spawnRatio(st, id, T) / SPAWN_TICKS;
+      g.prog[id] = (g.prog[id] || 0) + spawnRatio(st, id, T) * soldierMult(st) / SPAWN_TICKS;
       if (g.prog[id] >= 1 - 1e-9) { g.prog[id] -= 1; g.gar[id] += SPAWN_PER_LAND; changed = true; }
       const cur = g.acc[id] || 0, lim = moneyLimit(st, id, T);
       if (cur < lim) g.acc[id] = Math.round(Math.min(lim, cur + moneyPerSec(st, id, T) * TICK_MS / 1000) * 1e6) / 1e6;
@@ -754,8 +789,9 @@ function doAct(st, pid, m) { // 방장만 실행: 세금 거두기, 시대 올�
   }
   if (m.t === 'era') {
     const next = g.era[pid] + 1; if (next > ERA_MAX) return '이미 최고 시대입니다.';
-    if (g.money[pid] < ERA_UP_COST[next]) return MSG.money(ERA_UP_COST[next]);
-    g.money[pid] -= ERA_UP_COST[next]; g.era[pid] = next; addNote(g, pid, g.tick, ERA_NOTES[next]); st.rev++; return null;
+    const eraCost = payCost(st, ERA_UP_COST[next]);
+    if (g.money[pid] < eraCost) return MSG.money(eraCost);
+    g.money[pid] -= eraCost; g.era[pid] = next; addNote(g, pid, g.tick, ERA_NOTES[next]); st.rev++; return null;
   }
   if (m.t === 'buy') {
     const navy = m.kind === 'n', need = navy ? NAVY_MIN_ERA : AIR_MIN_ERA, name = navy ? '해군' : '공군';
@@ -767,11 +803,11 @@ function doAct(st, pid, m) { // 방장만 실행: 세금 거두기, 시대 올�
       if (!LAND_BY_ID[id] || st.picks[id] !== pid) return '내 땅에서만 해군을 살 수 있습니다.';
       if (!g.harbor[id]) return '항구가 있는 땅에서만 해군을 살 수 있습니다.';
       if ((g.nav[id] || 0) > 0 && g.navOwner[id] !== pid) return '그 항구 물 위에 적 해군이 있습니다.';
-      const cost = m.n * NAVY_COST; if (g.money[pid] < cost) return MSG.money(cost);
+      const cost = payCost(st, m.n * NAVY_COST); if (g.money[pid] < cost) return MSG.money(cost);
       g.money[pid] -= cost; g.nav[id] = (g.nav[id] || 0) + m.n; g.navOwner[id] = pid; st.rev++; return null;
     }
     if (airTotal(st, pid) + m.n > AIR_MAX_TOTAL) return '공군은 나라 전체에 최대 ' + AIR_MAX_TOTAL + '명까지 가질 수 있습니다.';
-    const cost = m.n * AIR_COST; if (g.money[pid] < cost) return MSG.money(cost);
+    const cost = payCost(st, m.n * AIR_COST); if (g.money[pid] < cost) return MSG.money(cost);
     g.money[pid] -= cost; const c = g.cap[pid]; g.air[c] = (g.air[c] || 0) + m.n; st.rev++; return null;
   }
   if (m.t === 'harbor') { // 항구 짓기: 내 땅의 물 경계선 위
@@ -781,14 +817,16 @@ function doAct(st, pid, m) { // 방장만 실행: 세금 거두기, 시대 올�
     if (!landTouchesWater(LAND_BY_ID[id])) return '바다나 강에 닿는 땅에만 항구를 지을 수 있습니다.';
     if (!isFinite(x) || !isFinite(y)) return '자리가 올바르지 않습니다.';
     const why = harborSpotProblem(LAND_BY_ID[id], x, y); if (why) return why;
-    if (g.money[pid] < HARBOR_COST) return MSG.money(HARBOR_COST);
-    g.money[pid] -= HARBOR_COST; g.harbor[id] = [x, y]; st.rev++; return null;
+    const hCost = payCost(st, HARBOR_COST);
+    if (g.money[pid] < hCost) return MSG.money(hCost);
+    g.money[pid] -= hCost; g.harbor[id] = [x, y]; st.rev++; return null;
   }
   if (m.t === 'missile') {
     const x = Number(m.x), y = Number(m.y); if (!isFinite(x) || !isFinite(y)) return '목표가 올바르지 않습니다.';
     const why = missileProblem(st, pid, x, y); if (why) return why;
-    if (g.money[pid] < MISSILE_COST) return MSG.money(MISSILE_COST);
-    g.money[pid] -= MISSILE_COST;
+    const mCost = payCost(st, MISSILE_COST);
+    if (g.money[pid] < mCost) return MSG.money(mCost);
+    g.money[pid] -= mCost;
     const s = MISSILE_STAGES[g.era[pid]], path = [LAND_BY_ID[g.cap[pid]].anchor.slice(), [x, y]], cum = makeCum(path);
     g.missiles.push({ id: g.nextMissile++, owner: pid, path, cum, len: cum[1], t0: g.tick, dmg: Math.ceil(g.gar[g.cap[pid]] * s.mult), rad: s.radius }); // 대미지는 발사하는 순간 수도 육군 수 × 단계 배수
     st.rev++; return null;
@@ -798,8 +836,9 @@ function doAct(st, pid, m) { // 방장만 실행: 세금 거두기, 시대 올�
     const near = nearestLine(x, y);
     if (!near.ln || near.d > PASSAGE_BUILD_SNAP_KM / KM_PER_WORLD_UNIT) return '산이나 강 선 위에만 통로를 지을 수 있습니다.';
     if (!LANDS.some(l => st.picks[l.id] === pid && lineTouchesLand(near.ln, l))) return '내 땅에 닿는 산·강에만 통로를 지을 수 있습니다.';
-    if (g.money[pid] < PASSAGE_COST) return MSG.money(PASSAGE_COST);
-    g.money[pid] -= PASSAGE_COST; g.builtPass.push({ x: near.px, y: near.py, kind: near.ln.kind, line: near.ln.name }); st.rev++; return null;
+    const pCost = payCost(st, PASSAGE_COST);
+    if (g.money[pid] < pCost) return MSG.money(pCost);
+    g.money[pid] -= pCost; g.builtPass.push({ x: near.px, y: near.py, kind: near.ln.kind, line: near.ln.name }); st.rev++; return null;
   }
   return '알 수 없는 명령입니다.';
 }
@@ -1033,13 +1072,14 @@ let state = null, me = -1;
 const randomCode = () => Array.from({ length: ROOM_CODE_LENGTH }, () => ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)]).join('');
 const cleanName = v => v.trim().replace(/\s+/g, ' ').slice(0, NAME_MAX_LENGTH);
 
-function createRoom(name) {
+function createRoom(name, allowAuto) {
   const msg = $('msg-create'); msg.textContent = ''; $('btn-create').disabled = true;
-  const attempt = n => {
-    const code = randomCode(), id = ROOM_ID_PREFIX + code;
+  net.autoMatch = !!allowAuto; // 자동 매칭 허용 여부 (상태 응답에 씀)
+  const attempt = n => { // 1번부터 비는(열리는) 가장 작은 번호를 찾아 그 번호로 방을 염. 코드 = 번호
+    const code = String(n), id = ROOM_ID_PREFIX + code;
     const peer = new Peer(id, PEER_OPTIONS); net.peer = peer;
     peer.on('open', () => {
-      net.role = 'host'; me = 0; net.roomCode = code;
+      net.role = 'host'; me = 0; net.roomCode = code; net.roomNo = n;
       state = newState(name, id); renderAll(); startHeartbeat();
     });
     peer.on('connection', onHostConnection);
@@ -1047,7 +1087,7 @@ function createRoom(name) {
     peer.on('error', e => {
       if (net.role === 'host') return; // 방이 열린 뒤의 서버 오류는 연결 확인 신호로 처리
       peer.destroy();
-      if (e.type === 'unavailable-id' && n < ROOM_CREATE_RETRY) return attempt(n + 1);
+      if (e.type === 'unavailable-id') { if (n < ROOM_SLOTS) return attempt(n + 1); msg.textContent = '방이 모두 찼습니다. 잠시 후에 다시 눌러 주세요.'; $('btn-create').disabled = false; return; }
       msg.textContent = '방을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; $('btn-create').disabled = false;
     });
   };
@@ -1059,6 +1099,7 @@ function onHostConnection(conn) {
   const rec = { conn, last: Date.now() };
   conn.on('data', msg => {
     rec.last = Date.now(); if (net.dead || !msg) return;
+    if (msg.t === 'status') { conn.send({ t: 'statusInfo', allow: !!net.autoMatch, started: state.phase !== 'lobby', count: state.players.length, max: MAX_PLAYERS }); return; } // 자동 매칭용 상태만 알려 줌 (슬롯 차지 안 함)
     if (msg.t === 'join' && pid === null) {
       if (state.phase !== 'lobby') { conn.send({ t: 'started' }); setTimeout(() => conn.close(), JOIN_REJECT_CLOSE_MS); return; }
       if (state.players.length >= MAX_PLAYERS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), JOIN_REJECT_CLOSE_MS); return; }
@@ -1114,11 +1155,13 @@ function tickNow() {
   return net.clockOff === undefined ? state.g.tick : (Date.now() + net.clockOff) / TICK_MS;
 }
 
-function joinRoom(name, code) {
+function joinRoom(name, code, onReject) {
   const msg = $('msg-join'); msg.textContent = ''; $('btn-join').disabled = true;
   const fail = text => {
-    clearTimeout(net.joinTimer); msg.textContent = text; $('btn-join').disabled = false;
+    clearTimeout(net.joinTimer);
     if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
+    if (onReject) { onReject(); return; } // 자동 매칭: 이 방이 안 되면 다음 후보로
+    msg.textContent = text; $('btn-join').disabled = false;
   };
   const peer = new Peer(undefined, PEER_OPTIONS); net.peer = peer; net.role = 'guest';
   net.joinTimer = setTimeout(() => fail('접속하는 데 시간이 너무 오래 걸립니다. 방 코드를 확인한 뒤 다시 시도해 주세요.'), JOIN_TIMEOUT_MS);
@@ -1196,6 +1239,7 @@ function backToStart(noticeTitle) { // 이 폰만 로비(시작 화면)로. 연�
   const old = net; old.dead = true; clearInterval(hbTimer); clearInterval(old.simTimer);
   net = freshNet(); state = null; me = -1;
   shownOut = false; shownWin = false; noteShown = null; selectedId = null; draw = null; aim = null;
+  if (typeof tuto !== 'undefined') { tuto.on = false; } if ($('tutobox')) $('tutobox').style.display = 'none';
   $('overlay-disc').classList.remove('active');
   $('screen-lobby').querySelector('h2').textContent = '방 코드';
   showScreen('start');
@@ -1219,6 +1263,11 @@ function hostStart() {
   hostApply(stateStart(state, order));
 }
 function submitPick(landId) {
+  if (net.tuto) { // 연습 판: 내 시작지 + 가짜 나라 수도(가장 먼 육지)를 정하고 바로 시작
+    if (ISLAND_LAND_IDS.includes(landId)) { toast('튜토리얼에서는 육지에서 시작해 주세요.'); $('startbtn').disabled = false; return; }
+    const s = clone(state); s.picks[landId] = me; s.picks[tutoFarthest(landId)] = 1; beginPlay(s); hostApply(s);
+    return;
+  }
   if (net.role === 'host') {
     const s = statePick(state, me, landId);
     if (s) hostApply(s);
@@ -1226,6 +1275,101 @@ function submitPick(landId) {
     net.hostConn.send({ t: 'pick', land: landId });
   }
 }
+function tutoFarthest(fromId) { // 내 시작지에서 직선거리로 가장 먼 육지 (제주·독도 제외)
+  const a = LAND_BY_ID[fromId].anchor; let best = null, bd = -1;
+  for (const l of LANDS) { if (l.id === fromId || UNREACHABLE_LAND_IDS.includes(l.id)) continue; const d = Math.hypot(l.anchor[0] - a[0], l.anchor[1] - a[1]); if (d > bd) { bd = d; best = l.id; } }
+  return best;
+}
+/* ===================== 튜토리얼(연습 판) ===================== */
+let tuto = { on: false, i: 0, lastAt: null, flags: {} };
+const tG = () => state && state.g;
+const tMyLands = () => { let n = 0; for (const id in state.picks) if (state.picks[id] === me) n++; return n; };
+const tAmt = id => (parseInt($(id).value, 10) || 0) > 0;
+const TUTO_FRAMES = [
+  { t: '튜토리얼이라 실제 게임과는 생성 속도 등이 다릅니다.\n이 게임의 목표는 모든 땅을 차지하고, 다른 사람의 수도를 점령하는 것입니다.\n시작할 땅을 누르세요. 수도는 병사와 나키(돈)가 가장 빨리 생성됩니다. 섬(제주, 독도)은 나키가 3배 빠르게 생성됩니다.', d: () => state.phase === 'play' },
+  { t: '병력 보내기를 누르세요.', d: () => sheetMode === 'send' },
+  { t: '보낼 군사 수를 입력하세요.', d: () => tAmt('in-send') },
+  { t: '길을 그려 보세요.', d: () => !!draw },
+  { t: '점을 찍어 이동 경로를 직접 설정해 보세요. 파란색 선은 강, 갈색 선은 산이고, 사각형과 삼각형은 각각 다리와 통로입니다.', d: () => tMyLands() >= 2 },
+  { t: '차지한 땅에서도 병사가 생성됩니다. 처음에는 느리다가, 시간이 지나면 수도와 같은 속도가 됩니다.', last: true },
+  { t: "땅마다 나키(돈)가 쌓입니다. 땅을 눌러 '세금 거두기'를 누르면 그 땅에 쌓인 나키만 얻고, 왼쪽 위의 '세금 거두기'를 누르면 내 모든 땅의 세금을 거둡니다.", last: true },
+  { wait: () => tG() && tG().money[me] >= payCost(state, ERA_UP_COST[2]) },
+  { t: "나키가 모였습니다. 위쪽의 '시대 올리기'를 눌러 2단계로 올리세요.", d: () => tG().era[me] >= 2 },
+  { t: '미사일을 얻었습니다. 미사일을 발사해 보세요.\n수도를 누르세요.', d: () => selectedId === tG().cap[me] },
+  { t: "'미사일 발사'를 누르세요.", d: () => aim && aim.kind === 'missile' },
+  { t: '흰색 원 안의 어느 지점이든 눌러 보세요.', d: () => aim && aim.kind === 'missile' && aim.x !== undefined },
+  { t: '이 위치가 마음에 드나요? 빨간색은 폭발 반경이며, 아군도 피해를 받으니 신중하게 판단해 주세요.', d: () => tuto.flags.missileFired },
+  { t: '미사일이 날아가고 있습니다. 미사일 피해는 수도의 육군 수 ×1~2입니다.', last: true },
+  { wait: () => tG().era[me] >= 3 },
+  { t: "시대 3단계가 되었습니다. 해군을 쓸 수 있습니다.\n해군은 항구가 있는 땅에서 삽니다. 땅을 눌러 '항구 짓기'를 누르세요.", d: () => aim && aim.kind === 'harbor' },
+  { t: '물과 닿은 경계선 위를 정확히 눌러 항구를 지으세요.', d: () => Object.keys(tG().harbor).some(id => state.picks[id] === me) },
+  { t: "항구가 지어졌습니다. 같은 땅에서 '해군 사기'를 누르세요.", d: () => sheetMode === 'buy' && buyKind === 'n' },
+  { t: '사려는 해군 수를 입력하세요.', d: () => Object.keys(tG().nav).some(id => tG().nav[id] > 0 && tG().navOwner[id] === me) },
+  { t: '해군은 항구 앞 물 위에 생깁니다. 해군은 물 위로만 다니며, 육군을 태울 수 있습니다.', last: true },
+  { t: "이번에는 통로를 지어 볼까요? 땅을 눌러 '통로 짓기'를 누르세요.", d: () => aim && aim.kind === 'passage' },
+  { t: '강 선이나 산 선 위를 정확히 눌러 통로를 지으세요. 내 땅에 닿은 선만 가능합니다.', d: () => tG().builtPass.length > 0 },
+  { t: '통로가 지어졌습니다. 지은 통로는 모든 플레이어가 지나갈 수 있습니다.', last: true },
+  { t: "제주도로 가 볼까요? 제주도는 바다 건너에 있어서 해군이 필요합니다. 해군이 있는 땅에서 '병력 보내기'를 누르세요.", d: () => sheetMode === 'send' },
+  { t: '보낼 해군 수와 태울 육군 수를 입력하세요. 태울 육군은 그 땅에 있는 육군입니다.', d: () => tAmt('in-nav') },
+  { t: '물 위에 점을 찍어 제주도 항구까지 길을 그려 보세요.', d: () => state.picks['S39'] === me },
+  { t: '육군이 제주도에 내려 싸웁니다. 해군은 항구 앞 물 위에 남습니다.', last: true },
+  { wait: () => tG().era[me] >= 4 },
+  { t: "시대 4단계가 되었습니다. 공군을 쓸 수 있습니다.\n공군은 수도에서 삽니다. 수도를 눌러 '공군 사기'를 누르세요.", d: () => sheetMode === 'buy' && buyKind === 'f' },
+  { t: '사려는 공군 수를 입력하세요.', d: () => airTotal(state, me) > 0 },
+  { t: "공군은 산·강·바다를 무시하고 날아갑니다. '병력 보내기'를 눌러 공군을 보내세요.", d: () => draw && draw.kind === 'air' && draw.pts.length >= 2 },
+  { t: '길의 마지막 점이 폭격 지점입니다. 점선 원 안의 모든 병력이 피해를 입습니다.', d: () => tuto.flags.bombed },
+  { t: '피해는 공군 수 × 수도의 육군 수 × 0.5입니다. 폭격이 끝나면 공군은 수도로 돌아옵니다.', last: true },
+  { t: '주인 없는 땅을 모두 차지해 보세요. 모두 차지하기 전에는 상대 수도를 공격할 수 없습니다.', last: true },
+  { wait: () => tG().open === true },
+  { t: '이제 상대 수도를 공격할 수 있습니다. 상대 수도를 점령하면 승리합니다.', d: () => state.phase === 'over' && tG().winner === me },
+  { t: '튜토리얼을 마쳤습니다.', exit: true }
+];
+function startTutorial() {
+  const old = net; old.dead = true; clearInterval(hbTimer); clearInterval(old.simTimer);
+  net = freshNet(); net.role = 'host'; net.tuto = true; me = 0;
+  shownOut = false; shownWin = false; noteShown = null; selectedId = null; draw = null; aim = null;
+  let s = newState('나', 'tuto-local');
+  s = stateAddPlayer(s, '가짜 나라', 'tuto-dummy').state; // 가짜 나라 = id 1
+  s.tuto = true;
+  s = stateStart(s, [0]); // 시작지 고르기 (사람만), 가짜 나라 수도는 고른 뒤 자동 배정
+  state = s;
+  tuto = { on: true, i: 0, lastAt: null, flags: {} };
+  $('tutobox').classList.remove('collapsed');
+  showScreen('game'); renderAll();
+}
+function tutoTick() {
+  if (!tuto.on || !state) return;
+  const g = state.g;
+  if (g) { // 순간 상태(미사일·폭격) 래치
+    if (g.missiles && g.missiles.some(m => m.owner === me)) tuto.flags.missileFired = true;
+    if (g.armies && g.armies.some(a => a.owner === me && a.k === 'f' && a.back)) tuto.flags.bombed = true;
+  }
+  let guard = 0;
+  while (tuto.i < TUTO_FRAMES.length && guard++ < 200) {
+    const f = TUTO_FRAMES[tuto.i];
+    if (f.exit) break;
+    if (f.last) {
+      if (tuto.lastAt == null) { tuto.lastAt = Date.now(); break; }
+      if (Date.now() - tuto.lastAt >= TUTO_INFO_SEC * 1000) { tuto.lastAt = null; tuto.i++; continue; }
+      break;
+    }
+    if (f.wait) { if (f.wait()) { tuto.i++; continue; } break; }
+    if (f.d) { let ok = false; try { ok = !!f.d(); } catch (e) {} if (ok) { tuto.i++; continue; } break; }
+    break;
+  }
+  tutoRender();
+}
+function tutoRender() {
+  const box = $('tutobox'); if (!tuto.on) { box.style.display = 'none'; return; }
+  box.style.display = ''; const body = $('tutobody'), f = TUTO_FRAMES[tuto.i];
+  body.textContent = '';
+  if (!f) return;
+  if (f.wait) return; // ~~~~ 자유 구간: 상자 비움
+  body.textContent = f.t;
+  if (f.exit) { box.classList.remove('collapsed'); const btn = document.createElement('button'); btn.className = 'tbtn'; btn.textContent = '나가기'; btn.onclick = tutoExit; body.appendChild(btn); }
+}
+function tutoExit() { tuto.on = false; $('tutobox').style.display = 'none'; $('overlay-tquit').classList.remove('active'); backToStart(); }
+
 
 /* ===================== 화면 그리기 (글자·목록) ===================== */
 let selectedId = null;
@@ -1239,6 +1383,7 @@ function renderAll() {
   if (aim && (state.phase !== 'play' || !state.g.alive[me])) aim = null;
   renderTopbar(); renderTopbtns(); renderSheet(); renderDrawbar(); renderAimbar(); checkModals(); drawMap(); ensureAnim();
   if (state.g) { lastVisSig = vis(tickNow()).sig; checkNotes(); }
+  if (net.tuto) tutoTick();
 }
 function toast(t) {
   const e = $('toast'); e.textContent = t; e.style.display = 'block';
@@ -1273,9 +1418,11 @@ function refreshVisual() { // 연출이 끝나 눈에 보이는 결과가 바뀌
   const s = vis(tickNow()).sig;
   if (s !== lastVisSig) { lastVisSig = s; renderTopbar(); renderSheet(); checkModals(); }
   checkNotes();
+  if (net.tuto) tutoTick();
 }
 function checkModals() { // 탈락 안내, 승리 안내 (각각 한 번만. 전투 연출이 끝난 뒤에 보임)
   const g = state.g; if (!g) return;
+  if (net.tuto) return; // 연습 판은 안내 상자(튜토리얼을 마쳤습니다)가 완료를 알림
   const V = vis(tickNow()), out = V.alive(me) === false && !shownOut, over = V.over && !shownWin;
   if (!out && !over) return;
   const lines = [];
@@ -1335,7 +1482,7 @@ function renderTopbtns() { // 세금 거두기·시대 올리기 버튼 (게임 
   const g = state.g, box = $('topbtns'), show = g && state.phase === 'play' && g.alive[me];
   box.style.display = show ? 'flex' : 'none'; if (!show) return;
   const era = g.era[me], next = era + 1, cost = ERA_UP_COST[next];
-  $('btn-era').textContent = next > ERA_MAX ? '시대 ' + era + ' (최고)' : '시대 ' + era + '→' + next + ' (' + cost + ')';
+  $('btn-era').textContent = net.tuto ? '시대 올리기' : (next > ERA_MAX ? '시대 ' + era + ' (최고)' : '시대 ' + era + '→' + next + ' (' + cost + ')');
   $('btn-era').classList.toggle('off', next > ERA_MAX || g.money[me] < cost);
 }
 function renderRates() { // 초당 생성 수: 위쪽에는 내 나라 합계, 정보창에는 그 땅의 현재 속도 (소수 첫째 자리까지)
@@ -1344,7 +1491,7 @@ function renderRates() { // 초당 생성 수: 위쪽에는 내 나라 합계, �
   const m = $('myrate'); if (m) m.textContent = fmtNaki(g.money[me]) + ' · 초당 +' + ownerMoneyPerSec(state, me, T).toFixed(1) + ' · 시대 ' + g.era[me];
   if (selectedId) $('rate').textContent = '초당 생성: ' + (state.picks[selectedId] === undefined || vis(T).owner(selectedId) !== state.picks[selectedId] ? '-' : spawnPerSec(state, selectedId, T).toFixed(1) + '명');
 }
-setInterval(() => { if (state && state.g && $('screen-game').classList.contains('active')) { if (state.phase === 'play') { renderRates(); renderTopbtns(); if (selectedId) renderSheet(); } refreshVisual(); } }, HUD_REFRESH_MS);
+setInterval(() => { if (state && state.g && $('screen-game').classList.contains('active')) { if (state.phase === 'play') { renderRates(); renderTopbtns(); if (selectedId) renderSheet(); } refreshVisual(); } if (net.tuto) tutoTick(); }, HUD_REFRESH_MS);
 function troopText(g, id) { // 땅의 병종 숫자: 육군 N (해군 N) (공군 N). 0인 병종은 생략
   let t = '방어 병력: ' + g.gar[id] + '명';
   if (g.nav[id] > 0) t += ' · 해군 ' + g.nav[id];
@@ -1833,17 +1980,53 @@ canvas.addEventListener('wheel', e => { // 마우스 휠: 커서 위치를 중�
 }, { passive: false });
 
 /* ===================== 버튼 연결 ===================== */
+function autoMatch(name) {
+  const msg = $('msg-join'); msg.textContent = '빈 방을 찾는 중...'; $('btn-join').disabled = true; $('btn-auto').disabled = true;
+  const peer = new Peer(undefined, PEER_OPTIONS); net.peer = peer; net.role = 'guest';
+  const found = []; let settled = false;
+  const reEnable = () => { $('btn-join').disabled = false; $('btn-auto').disabled = false; };
+  const finalize = () => {
+    if (settled) return; settled = true; clearTimeout(timer);
+    try { peer.destroy(); } catch (e) {} net.peer = null;
+    const ok = found.filter(r => r.allow && !r.started && r.count < r.max) // 허용·시작 안 함·안 참
+      .sort((a, b) => b.count - a.count || a.n - b.n); // 사람 많은 방, 같으면 작은 번호
+    if (!ok.length) { msg.textContent = '들어갈 수 있는 방이 없습니다. 잠시 후에 다시 눌러 주세요.'; reEnable(); return; }
+    const list = ok.map(r => r.n); // 후보 번호들 (들어가다 가득 차면 다음 후보로)
+    const tryNext = () => { if (!list.length) { msg.textContent = '들어갈 수 있는 방이 없습니다. 잠시 후에 다시 눌러 주세요.'; reEnable(); return; } joinRoom(name, String(list.shift()), tryNext); };
+    tryNext();
+  };
+  const timer = setTimeout(finalize, AUTO_MATCH_TIMEOUT_MS);
+  peer.on('open', () => {
+    for (let n = 1; n <= ROOM_SLOTS; n++) { // 1~ROOM_SLOTS 번 방 상태를 동시에 물어봄
+      const c = peer.connect(ROOM_ID_PREFIX + n, { reliable: true, serialization: 'json' });
+      c.on('open', () => { try { c.send({ t: 'status' }); } catch (e) {} });
+      c.on('data', m => { if (m && m.t === 'statusInfo') { found.push({ n, allow: m.allow, started: m.started, count: m.count, max: m.max }); try { c.close(); } catch (e) {} } });
+      c.on('error', () => {}); // 빈 방(없는 번호)은 응답 없이 넘어감
+    }
+  });
+  peer.on('error', e => { if (e.type === 'peer-unavailable') return; if (!settled) { settled = true; clearTimeout(timer); try { peer.destroy(); } catch (e2) {} net.peer = null; msg.textContent = '서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'; reEnable(); } });
+}
 $('btn-go-create').onclick = () => showScreen('create');
+$('btn-tuto').onclick = () => startTutorial();
+$('btn-tuto-quit').onclick = () => $('overlay-tquit').classList.add('active');
+$('btn-tquit-no').onclick = () => $('overlay-tquit').classList.remove('active');
+$('btn-tquit-yes').onclick = () => tutoExit();
+$('tutotoggle').onclick = () => { const b = $('tutobox'); b.classList.toggle('collapsed'); $('tutotoggle').textContent = b.classList.contains('collapsed') ? '안내 ▸' : '안내 ▾'; };
 $('btn-go-join').onclick = () => showScreen('join');
 $('btn-back-c').onclick = $('btn-back-j').onclick = () => {
   if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
-  clearTimeout(net.joinTimer); $('btn-create').disabled = false; $('btn-join').disabled = false;
+  clearTimeout(net.joinTimer); $('btn-create').disabled = false; $('btn-join').disabled = false; if ($('btn-auto')) $('btn-auto').disabled = false;
   $('msg-create').textContent = ''; $('msg-join').textContent = ''; showScreen('start');
 };
 $('btn-create').onclick = () => {
   const name = cleanName($('in-name-c').value);
   if (!name) { $('msg-create').textContent = '이름을 입력해 주세요.'; return; }
-  createRoom(name);
+  createRoom(name, $('chk-auto').checked);
+};
+$('btn-auto').onclick = () => {
+  const name = cleanName($('in-name-j').value);
+  if (!name) { $('msg-join').textContent = '이름을 입력해 주세요.'; return; }
+  autoMatch(name);
 };
 $('btn-join').onclick = () => {
   const name = cleanName($('in-name-j').value), code = $('in-code').value.trim().toUpperCase();
