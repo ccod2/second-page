@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>나라키우기 v0.0.4</title>
+<title>나라키우기</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b262c;color:#eceff1;font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -23,7 +23,8 @@ button:disabled{background:#37474f;color:#78909c;cursor:default}
 .msg{min-height:1.4em;margin:12px 0 0;color:#ff8a80;text-align:center;overflow-wrap:anywhere}
 .hint{margin:12px 0 0;color:#b0bec5;text-align:center;overflow-wrap:anywhere}
 .code{font-size:2.6rem;font-weight:700;letter-spacing:.25em;text-align:center;margin:4px 0 16px;padding-left:.25em}
-.plist{list-style:none;margin:8px 0 0;padding:0}
+.plist{list-style:none;margin:8px 0 0;padding:0;max-height:46vh;overflow-y:auto}
+.ver{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:.8rem;color:#78909c;pointer-events:none}
 .plist li{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:8px;background:#263238;border-radius:10px;overflow-wrap:anywhere}
 .chip{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid #eceff1}
 #screen-game{flex-direction:column;overflow:hidden}
@@ -67,6 +68,10 @@ button.off{opacity:.45}
 #drawbar .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #drawbar .btns button{flex:1 1 auto;min-height:44px;font-size:1rem}
 @media (max-height:480px){ /* 가로 화면: 정보창과 길 그리기 막대를 오른쪽에 세워 지도를 덜 가림 */
+#screen-lobby .code{font-size:1.5rem;margin:2px 0 8px}
+#screen-lobby h2{margin-bottom:6px}
+#lobbylist{max-height:38vh}
+#screen-lobby .box button{margin-top:8px}
 #sheet,#drawbar{left:auto;right:0;top:0;bottom:0;width:min(320px,50%);max-width:none;max-height:none;margin:0;border-top:0;border-left:2px solid #4fc3f7;border-radius:14px 0 0 14px}
 #sheet{padding:8px 12px}
 #sheet #troops,#sheet #owner,#sheet #rate,#sheet #naki{margin-top:2px}
@@ -89,10 +94,10 @@ button.off{opacity:.45}
 <body>
 <div id="app">
   <div id="screen-start" class="screen center active"><div class="box">
-    <h1>나라키우기</h1>
+    <h1 id="gamename">나라키우기</h1>
     <button id="btn-go-create">방 만들기</button>
     <button id="btn-go-join" class="sub">방 들어가기</button>
-  </div></div>
+  </div><div id="appver" class="ver"></div></div>
 
   <div id="screen-create" class="screen center"><div class="box">
     <h2>방 만들기</h2>
@@ -110,7 +115,7 @@ button.off{opacity:.45}
     <label for="in-code">방 코드</label>
     <input id="in-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="btn-join">들어가기</button>
-    <button id="btn-back-j" class="sub">뒤로</button>
+    <button id="btn-back-j" class="sub">로비로</button>
     <p id="msg-join" class="msg"></p>
   </div></div>
 
@@ -120,6 +125,7 @@ button.off{opacity:.45}
     <div id="lobbycount"></div>
     <ul id="lobbylist" class="plist"></ul>
     <button id="btn-start">시작</button>
+    <button id="btn-leave" class="sub">로비로</button>
     <p id="lobbyhint" class="hint"></p>
   </div></div>
 
@@ -167,7 +173,8 @@ button.off{opacity:.45}
   <div id="overlay-msg"><div class="box" style="margin:auto;width:100%;max-width:420px;padding:20px">
     <h2 id="msgtitle"></h2>
     <p id="msgtext" class="hint"></p>
-    <button id="btn-msg-ok" style="display:block;width:100%;margin-top:16px">확인</button>
+    <button id="btn-msg-lobby" style="display:none;width:100%;margin-top:16px">로비로</button>
+    <button id="btn-msg-ok" style="display:block;width:100%;margin-top:12px">확인</button>
   </div></div>
 
   <div id="overlay-disc"><div class="box" style="margin:auto;width:100%;max-width:420px;padding:20px">
@@ -197,15 +204,28 @@ const SELECT_STROKE_PX = 3;        // 선택한 땅 테두리 굵기
 // --- 색 ---
 const COLOR_SEA = '#1b262c';
 const COLOR_LAND_NONE = '#cfd8dc'; // 주인 없는 땅
+const GAME_NAME = '나라키우기';    // 게임 이름
+const GAME_VERSION = 'v0.0.5';     // 로비에 보이는 버전
 const COLOR_LAND_STROKE = '#455a64';
 const COLOR_SELECT_STROKE = '#ffffff';
-const PLAYER_COLORS = [            // 플레이어 색 목록 (앞에서부터 차례로 배정). text = 병사 수 글자색
-  { name: '빨강', hex: '#e53935', text: '#ffffff' },
-  { name: '파랑', hex: '#1e88e5', text: '#ffffff' },
-  { name: '노랑', hex: '#fdd835', text: '#102027' },
+const PLAYER_COLORS = [            // 플레이어 색 10가지 (이 순서가 배정·동점 우선순위). text = 그 색 위에 쓰는 글자색
+  { name: '빨강', hex: '#e53935', text: '#ffffff' }, // 0
+  { name: '주황', hex: '#fb8c00', text: '#102027' }, // 1
+  { name: '노랑', hex: '#fdd835', text: '#102027' }, // 2
+  { name: '초록', hex: '#43a047', text: '#ffffff' }, // 3
+  { name: '파랑', hex: '#1e88e5', text: '#ffffff' }, // 4
+  { name: '보라', hex: '#8e24aa', text: '#ffffff' }, // 5
+  { name: '갈색', hex: '#6d4c41', text: '#ffffff' }, // 6
+  { name: '검정', hex: '#212121', text: '#ffffff' }, // 7
+  { name: '분홍', hex: '#ec407a', text: '#ffffff' }, // 8
+  { name: '흰색', hex: '#fafafa', text: '#102027' }, // 9
 ];
+// 피할 보색 짝 (색 번호). 색을 배정할 때 이 짝이 겹치는 걸 되도록 피함
+const COMPLEMENT_PAIRS = [[0, 3], [1, 4], [2, 5], [7, 9], [6, 4], [8, 3]]; // 빨-초, 주-파, 노-보, 검-흰, 갈-파, 분-초
+// 길 그리기 점 색: 내 땅 색 번호 -> 점으로 쓸 색 번호 (내 땅 위에서 잘 보이도록)
+const DOT_COMPLEMENT = [3, 4, 5, 0, 1, 2, 4, 9, 3, 7]; // 빨→초, 주→파, 노→보, 초→빨, 파→주, 보→노, 갈→파, 검→흰, 분→초, 흰→검
 // --- 방 ---
-const MAX_PLAYERS = 3;             // 방 최대 인원 (시작 가능 인원도 같음)
+const MAX_PLAYERS = 10;            // 방 최대 인원
 const NAME_MAX_LENGTH = 8;         // 이름 최대 글자 수
 const ROOM_CODE_LENGTH = 5;        // 방 코드 길이
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 글자(0, O, 1, I) 제외
@@ -240,7 +260,6 @@ const MONEY_LIMIT_CAPITAL = 60;        // 수도 땅에 쌓일 수 있는 나키
 const MONEY_LIMIT_START_RATIO = 0.25;  // 점령지의 시작 한도 (수도 한도에 대한 비율, 0~1)
 const MONEY_LIMIT_RAMP_SEC = 120;      // 점령지 한도가 수도 한도가 되기까지 걸리는 시간 (초)
 const NEUTRAL_CAPTURE_INCOME_SEC = 5;  // 주인 없는 땅을 차지하면 (내 초당 수익 × 이 값) 나키를 바로 받음
-const MONEY_SYNC_TICKS = 5;            // 나키가 쌓이는 동안 방장이 모든 폰에 상황을 다시 보내는 간격 (칸)
 // --- 시대 (임시값) ---
 const ERA_MAX = 4;                     // 시대 최고 단계 (처음은 1단계)
 const ERA_UP_COST = { 2: 100, 3: 400, 4: 1000 }; // 그 단계로 올리는 데 드는 나키
@@ -359,10 +378,19 @@ const $ = id => document.getElementById(id);
 function newState(hostName, hostPeerId) {
   return { rev: 1, phase: 'lobby', nextId: 1, players: [{ id: 0, name: hostName, color: 0, peerId: hostPeerId }], order: [], turn: 0, picks: {} };
 }
+function pickColor(used) { // 새 사람에게 줄 색 번호: 이미 쓰는 색들과 보색 짝이 가장 적게 겹치는 색, 같으면 목록 순서가 빠른 색
+  let best = -1, bestConf = Infinity;
+  for (let c = 0; c < PLAYER_COLORS.length; c++) {
+    if (used.includes(c)) continue;
+    let conf = 0;
+    for (const [a, b] of COMPLEMENT_PAIRS) if ((a === c && used.includes(b)) || (b === c && used.includes(a))) conf++;
+    if (conf < bestConf) { bestConf = conf; best = c; }
+  }
+  return best < 0 ? 0 : best; // 색이 모자라면 0 (최대 인원이 색 수와 같아 실제로는 생기지 않음)
+}
 function stateAddPlayer(st, name, peerId) {
   const s = clone(st);
-  const used = s.players.map(p => p.color);
-  let color = 0; while (used.includes(color)) color++;
+  const color = pickColor(s.players.map(p => p.color));
   const p = { id: s.nextId++, name, color, peerId };
   s.players.push(p); s.rev++;
   return { state: s, player: p };
@@ -442,6 +470,12 @@ function ownerSpawnPerSec(st, pid, T) { // 한 나라의 모든 땅의 초당 �
 }
 const moneyPerSec = (st, id, T) => MONEY_PER_SEC * landRatio(st, id, T, MONEY_START_RATIO, MONEY_RAMP_TICKS); // 그 땅에서 초당 쌓이는 나키
 const moneyLimit = (st, id, T) => MONEY_LIMIT_CAPITAL * landRatio(st, id, T, MONEY_LIMIT_START_RATIO, MONEY_LIMIT_RAMP_TICKS); // 그 땅에 쌓일 수 있는 나키 한도
+function accAt(st, id, T) { // 화면에 보일 "쌓인 나키": 마지막으로 받은 값부터 방장 시각 T까지 1칸 누적을 그대로 재현 (통신 없이 모든 폰이 같은 값)
+  const g = st.g; if (!g || st.picks[id] === undefined) return 0;
+  let cur = g.acc[id] || 0; const end = Math.floor(T), start = Math.max((g.tick || 0) + 1, end - 3000);
+  for (let t = start; t <= end; t++) { const lim = moneyLimit(st, id, t); if (cur < lim) cur = Math.round(Math.min(lim, cur + moneyPerSec(st, id, t) * TICK_MS / 1000) * 1e6) / 1e6; }
+  return cur;
+}
 function ownerMoneyPerSec(st, pid, T) { // 한 나라의 초당 수익 = 모든 땅의 현재 나키 속도 합계
   let sum = 0; for (const id of Object.keys(st.picks)) if (st.picks[id] === pid) sum += moneyPerSec(st, id, T); return sum;
 }
@@ -625,7 +659,6 @@ function simTick(st) { // 게임 시간을 1칸 진행. 바뀐 것이 있으면 
       const cur = g.acc[id] || 0, lim = moneyLimit(st, id, T);
       if (cur < lim) g.acc[id] = Math.round(Math.min(lim, cur + moneyPerSec(st, id, T) * TICK_MS / 1000) * 1e6) / 1e6;
     }
-    if (T % MONEY_SYNC_TICKS === 0) changed = true; // 쌓인 나키를 모든 폰에 보여 주기 위해 정해진 간격으로 상황을 다시 보냄
   }
   if (changed) st.rev++;
   return changed;
@@ -861,7 +894,7 @@ function onHostConnection(conn) {
     if (pid === null || net.dead || !net.conns.has(pid)) return;
     net.conns.delete(pid);
     if (state.phase === 'lobby') { state = stateRemovePlayer(state, pid); broadcast(); renderAll(); }
-    else showDisconnected();
+    else if (state.phase !== 'over') showDisconnected();
   };
   conn.on('close', gone); conn.on('error', gone); rec.gone = gone;
 }
@@ -917,11 +950,13 @@ function joinRoom(name, code) {
       } else if (m.t === 'full') {
         try { conn.close(); } catch (e) {}
         fail('방이 가득 찼습니다. 최대 ' + MAX_PLAYERS + '명까지 들어올 수 있습니다.');
+      } else if (m.t === 'closed') {
+        backToStart('방장이 방을 닫았어요');
       } else if (m.t === 'state' && net.joined && m.state.rev > state.rev) {
         state = m.state; renderAll();
       }
     });
-    const lost = () => { if (net.joined) showDisconnected(); };
+    const lost = () => { if (net.joined && !(state && state.phase === 'over')) showDisconnected(); };
     conn.on('close', lost); conn.on('error', lost);
   });
   peer.on('disconnected', () => { if (!net.dead) try { peer.reconnect(); } catch (e) {} });
@@ -944,7 +979,7 @@ function startHeartbeat() {
       }
     } else if (net.hostConn) {
       if (net.hostConn.open) net.hostConn.send({ t: 'hb' });
-      if (now - net.hostRec.last > HEARTBEAT_TIMEOUT_MS && net.joined) showDisconnected();
+      if (now - net.hostRec.last > HEARTBEAT_TIMEOUT_MS && net.joined && state && state.phase !== 'over') showDisconnected();
     }
   }, HEARTBEAT_INTERVAL_MS);
 }
@@ -961,6 +996,30 @@ function showDisconnected() {
   if (net.hostConn) try { net.hostConn.close(); } catch (e) {}
   if (net.peer) try { net.peer.destroy(); } catch (e) {}
   $('overlay-disc').classList.add('active');
+}
+function freshNet() { return { role: null, peer: null, hostConn: null, conns: new Map(), joined: false, dead: false, joinTimer: null }; }
+function notice(title) { // 간단 안내 창 (확인만)
+  $('msgtitle').textContent = title; $('msgtext').textContent = '';
+  $('btn-msg-lobby').style.display = 'none'; $('btn-msg-ok').style.display = 'block';
+  $('overlay-msg').classList.add('active');
+}
+function backToStart(noticeTitle) { // 이 폰만 로비(시작 화면)로. 연결을 닫고, 보낼 신호가 있으면 보낸 뒤 닫음
+  const old = net; old.dead = true; clearInterval(hbTimer); clearInterval(old.simTimer);
+  net = freshNet(); state = null; me = -1;
+  shownOut = false; shownWin = false; noteShown = null; selectedId = null; draw = null; aim = null;
+  $('overlay-disc').classList.remove('active');
+  $('screen-lobby').querySelector('h2').textContent = '방 코드';
+  showScreen('start');
+  setTimeout(() => {
+    for (const r of old.conns.values()) { try { r.conn.close(); } catch (e) {} }
+    if (old.hostConn) { try { old.hostConn.close(); } catch (e) {} }
+    if (old.peer) { try { old.peer.destroy(); } catch (e) {} }
+  }, 300);
+  if (noticeTitle) notice(noticeTitle); else $('overlay-msg').classList.remove('active');
+}
+function hostCloseRoom() { // 방장이 대기 화면에서 로비로: 방을 닫고 모두 로비로 보냄
+  for (const r of net.conns.values()) if (r.conn.open) try { r.conn.send({ t: 'closed' }); } catch (e) {}
+  backToStart();
 }
 
 /* ===================== 행동 ===================== */
@@ -1034,6 +1093,7 @@ function checkModals() { // 탈락 안내, 승리 안내 (각각 한 번만. 전
   if (out) { lines.push('탈락했습니다'); shownOut = true; }
   if (over) { lines.push(playerById(state, g.winner).name + ' 님이 승리했습니다'); shownWin = true; }
   $('msgtitle').textContent = lines[0]; $('msgtext').textContent = lines[1] || '';
+  $('btn-msg-lobby').style.display = over ? 'block' : 'none'; $('btn-msg-ok').style.display = 'block';
   $('overlay-msg').classList.add('active');
 }
 function renderLobby() {
@@ -1116,7 +1176,7 @@ function renderSheet() {
   $('troops').textContent = g ? troopText(g, selectedId) : '';
   const T = tickNow();
   $('naki').textContent = g && owner !== undefined
-    ? '쌓인 나키: ' + fmtNaki(g.acc[selectedId] || 0) + ' / ' + Math.floor(moneyLimit(state, selectedId, T)) + ' · 초당 +' + moneyPerSec(state, selectedId, T).toFixed(1)
+    ? '쌓인 나키: ' + fmtNaki(accAt(state, selectedId, T)) + ' / ' + Math.floor(moneyLimit(state, selectedId, T)) + ' · 초당 +' + moneyPerSec(state, selectedId, T).toFixed(1)
     : '';
   const canPick = state.phase === 'pick' && state.order[state.turn] === me && owner === undefined;
   const mineLand = !!g && owner === me && state.phase === 'play' && g.alive[me];
@@ -1132,7 +1192,7 @@ function renderSheet() {
     $('navybtn').style.display = myCap ? '' : 'none'; $('navybtn').classList.toggle('off', era < NAVY_MIN_ERA);
     $('airbtn').style.display = myCap ? '' : 'none'; $('airbtn').classList.toggle('off', era < AIR_MIN_ERA);
     $('misbtn').style.display = myCap ? '' : 'none'; $('misbtn').classList.toggle('off', era < MISSILE_MIN_ERA);
-    $('taxbtn').style.display = ''; $('taxbtn').classList.toggle('off', !(g.acc[selectedId] > 0));
+    $('taxbtn').style.display = ''; $('taxbtn').classList.toggle('off', !(accAt(state, selectedId, tickNow()) > 0.5));
   }
   $('sendpanel').style.display = mineLand && sheetMode === 'send' ? 'block' : 'none';
   if (mineLand && sheetMode === 'send') { // 공군은 수도에서만, 해군·태운 육군은 어디서나
@@ -1351,7 +1411,7 @@ function drawOverlays(sc, ox, oy) { // 그리는 중인 길, 이동 중인 병�
   if (draw) {
     ctx.lineWidth = DRAW_LINE_PX; ctx.strokeStyle = PLAYER_COLORS[playerById(state, me).color].hex; ctx.lineJoin = 'round';
     ctx.beginPath(); draw.pts.forEach((p, i) => { const x = p[0] * sc + ox, y = p[1] * sc + oy; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.fillStyle = PLAYER_COLORS[DOT_COMPLEMENT[playerById(state, me).color]].hex; ctx.lineWidth = 2; // 점은 내 땅 색의 보색
     draw.pts.forEach((p, i) => { if (!i) return; ctx.beginPath(); ctx.arc(p[0] * sc + ox, p[1] * sc + oy, DRAW_DOT_PX, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
   }
   const g = state && state.g; if (!g) return;
@@ -1542,6 +1602,9 @@ $('btn-close').onclick = () => { selectedId = null; renderSheet(); drawMap(); };
 $('startbtn').onclick = () => { if (selectedId) { $('startbtn').disabled = true; submitPick(selectedId); } };
 $('btn-restart').onclick = () => location.reload();
 $('btn-msg-ok').onclick = () => $('overlay-msg').classList.remove('active');
+$('btn-leave').onclick = () => { if (net.role === 'host') hostCloseRoom(); else backToStart(); };
+$('btn-msg-lobby').onclick = () => backToStart();
+$('gamename').textContent = GAME_NAME; document.title = GAME_NAME; $('appver').textContent = GAME_VERSION;
 // --- 세금·시대 (위쪽 버튼) ---
 $('btn-tax').onclick = () => submitAct({ t: 'tax' });                 // 내 모든 땅
 $('taxbtn').onclick = () => submitAct({ t: 'tax', land: selectedId }); // 이 땅만
