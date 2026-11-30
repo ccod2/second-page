@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>나라키우기</title>
+<!-- 홈 화면 아이콘 (아이폰 사파리·안드로이드 크롬 '홈 화면에 추가'). 아이콘 PNG는 이 파일과 같은 폴더에 둘 것 -->
+<link rel="apple-touch-icon" sizes="180x180" href="icon-teal-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-teal-512.png">
+<meta name="apple-mobile-web-app-title" content="나라키우기">
+<meta name="application-name" content="나라키우기">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b262c;color:#eceff1;font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -231,7 +236,7 @@ const SELECT_STROKE_PX = 3;        // 선택한 땅 테두리 굵기
 const COLOR_SEA = '#1b262c';
 const COLOR_LAND_NONE = '#cfd8dc'; // 주인 없는 땅
 const GAME_NAME = '나라키우기';    // 게임 이름
-const GAME_VERSION = 'v0.0.8';     // 로비에 보이는 버전
+const GAME_VERSION = 'v0.0.8.1';   // 로비에 보이는 버전
 const GAME_SUBTITLE = '한반도 전쟁'; // 로비의 부제
 const COLOR_LAND_STROKE = '#455a64';
 const COLOR_SELECT_STROKE = '#ffffff';
@@ -309,7 +314,7 @@ const BUSAN_LAND_ID = 'S21';           // 부산광역시 (일반 판에서 처�
 const TUTO_NAKI_MULT = 5;              // 연습 판: 나키 쌓이는 속도·한도에 곱함 (섬 3배와 겹치면 그냥 곱함 → 섬은 ×15)
 const TUTO_SOLDIER_MULT = 5;           // 연습 판: 육군 생성 속도에 곱함 (수도·점령지 모두, 램프는 그대로, 가짜 나라도 적용)
 const TUTO_COST_MULT = 0.2;            // 연습 판: 시대·항구·통로·미사일·해군·공군 비용에 곱함 (올림, 최소 1)
-const TUTO_INFO_SEC = 12;              // 연습 판: '마지막 줄' 설명을 보여 주는 시간 (초)
+const TUTO_INFO_SEC = 5;               // 연습 판: '마지막 줄' 설명을 보여 주는 시간 (초)
 const HARBOR_SNAP_KM = 5;              // 항구를 지을 수 있는 물 경계선 허용 거리 (정밀 배치용. 작게)
 const HARBOR_REACH_KM = 18;            // 그 땅이 바다·강에 닿는지(항구를 지을 수 있는 땅인지) 판정 거리
 const WATER_NAV_KM = 10;               // 해군 길이 강 선에서 이 거리 안이면 '강 선 위'로 인정 (바다는 격자로 판정)
@@ -368,6 +373,7 @@ const LAND_COUNT_MIN_ZOOM = 2.5;   // 확대 배율이 이 값 이상일 때만 
 const LAND_COUNT_FONT_PX = 12;     // 땅 위 병력 숫자 글자 크기
 const COLOR_COUNT_NEUTRAL = '#607d8b'; // 중립 땅 병력 숫자 바탕색
 const HUD_REFRESH_MS = 500;        // 초당 생성 수 글자를 다시 계산하는 간격 (ms)
+const SHEET_GUARD_MS = 400;        // 정보창이 열린 직후 이 시간 동안은 정보창 안 버튼 눌림을 무시 (터치 유령 클릭 방지)
 const TERRAIN_DEFS = [          // 산·강 선 (경도, 위도). passages = 통로(산은 고개, 강은 다리) 대략 위치, 가장 가까운 선 위로 맞춰짐
   { kind: 'mountain', name: '태백산맥',
     pts: [[127.35,38.95],[127.8,38.8],[128.2,38.5],[128.45,38.15],[128.55,37.8],[128.75,37.4],[128.95,37.1],[129.05,36.7],[129.1,36.3],[129.15,35.9],[129.3,35.55],[129.6,35.2]],
@@ -1293,14 +1299,14 @@ const TUTO_FRAMES = [
   { t: '점을 찍어 이동 경로를 직접 설정해 보세요. 파란색 선은 강, 갈색 선은 산이고, 사각형과 삼각형은 각각 다리와 통로입니다.', d: () => tMyLands() >= 2 },
   { t: '차지한 땅에서도 병사가 생성됩니다. 처음에는 느리다가, 시간이 지나면 수도와 같은 속도가 됩니다.', last: true },
   { t: "땅마다 나키(돈)가 쌓입니다. 땅을 눌러 '세금 거두기'를 누르면 그 땅에 쌓인 나키만 얻고, 왼쪽 위의 '세금 거두기'를 누르면 내 모든 땅의 세금을 거둡니다.", last: true },
-  { wait: () => tG() && tG().money[me] >= payCost(state, ERA_UP_COST[2]) },
+  { t: '나키가 모일 때까지 병력을 보내 주변 땅을 더 차지해 보세요.', wait: () => tG() && tG().money[me] >= payCost(state, ERA_UP_COST[2]) },
   { t: "나키가 모였습니다. 위쪽의 '시대 올리기'를 눌러 2단계로 올리세요.", d: () => tG().era[me] >= 2 },
   { t: '미사일을 얻었습니다. 미사일을 발사해 보세요.\n수도를 누르세요.', d: () => selectedId === tG().cap[me] },
   { t: "'미사일 발사'를 누르세요.", d: () => aim && aim.kind === 'missile' },
   { t: '흰색 원 안의 어느 지점이든 눌러 보세요.', d: () => aim && aim.kind === 'missile' && aim.x !== undefined },
   { t: '이 위치가 마음에 드나요? 빨간색은 폭발 반경이며, 아군도 피해를 받으니 신중하게 판단해 주세요.', d: () => tuto.flags.missileFired },
   { t: '미사일이 날아가고 있습니다. 미사일 피해는 수도의 육군 수 ×1~2입니다.', last: true },
-  { wait: () => tG().era[me] >= 3 },
+  { t: "나키를 모아 '시대 올리기'로 3단계까지 올려 보세요.", wait: () => tG().era[me] >= 3 },
   { t: "시대 3단계가 되었습니다. 해군을 쓸 수 있습니다.\n해군은 항구가 있는 땅에서 삽니다. 땅을 눌러 '항구 짓기'를 누르세요.", d: () => aim && aim.kind === 'harbor' },
   { t: '물과 닿은 경계선 위를 정확히 눌러 항구를 지으세요.', d: () => Object.keys(tG().harbor).some(id => state.picks[id] === me) },
   { t: "항구가 지어졌습니다. 같은 땅에서 '해군 사기'를 누르세요.", d: () => sheetMode === 'buy' && buyKind === 'n' },
@@ -1313,14 +1319,13 @@ const TUTO_FRAMES = [
   { t: '보낼 해군 수와 태울 육군 수를 입력하세요. 태울 육군은 그 땅에 있는 육군입니다.', d: () => tAmt('in-nav') },
   { t: '물 위에 점을 찍어 제주도 항구까지 길을 그려 보세요.', d: () => state.picks['S39'] === me },
   { t: '육군이 제주도에 내려 싸웁니다. 해군은 항구 앞 물 위에 남습니다.', last: true },
-  { wait: () => tG().era[me] >= 4 },
+  { t: "나키를 모아 '시대 올리기'로 4단계까지 올려 보세요.", wait: () => tG().era[me] >= 4 },
   { t: "시대 4단계가 되었습니다. 공군을 쓸 수 있습니다.\n공군은 수도에서 삽니다. 수도를 눌러 '공군 사기'를 누르세요.", d: () => sheetMode === 'buy' && buyKind === 'f' },
   { t: '사려는 공군 수를 입력하세요.', d: () => airTotal(state, me) > 0 },
   { t: "공군은 산·강·바다를 무시하고 날아갑니다. '병력 보내기'를 눌러 공군을 보내세요.", d: () => draw && draw.kind === 'air' && draw.pts.length >= 2 },
   { t: '길의 마지막 점이 폭격 지점입니다. 점선 원 안의 모든 병력이 피해를 입습니다.', d: () => tuto.flags.bombed },
   { t: '피해는 공군 수 × 수도의 육군 수 × 0.5입니다. 폭격이 끝나면 공군은 수도로 돌아옵니다.', last: true },
-  { t: '주인 없는 땅을 모두 차지해 보세요. 모두 차지하기 전에는 상대 수도를 공격할 수 없습니다.', last: true },
-  { wait: () => tG().open === true },
+  { t: '주인 없는 땅을 모두 차지해 보세요. 모두 차지하기 전에는 상대 수도를 공격할 수 없습니다.', wait: () => tG().open === true },
   { t: '이제 상대 수도를 공격할 수 있습니다. 상대 수도를 점령하면 승리합니다.', d: () => state.phase === 'over' && tG().winner === me },
   { t: '튜토리얼을 마쳤습니다.', exit: true }
 ];
@@ -1364,7 +1369,7 @@ function tutoRender() {
   box.style.display = ''; const body = $('tutobody'), f = TUTO_FRAMES[tuto.i];
   body.textContent = '';
   if (!f) return;
-  if (f.wait) return; // ~~~~ 자유 구간: 상자 비움
+  if (f.wait) { body.textContent = f.t || ''; return; } // ~~~~ 구간: 안내 한 줄 (글이 없으면 비움)
   body.textContent = f.t;
   if (f.exit) { box.classList.remove('collapsed'); const btn = document.createElement('button'); btn.className = 'tbtn'; btn.textContent = '나가기'; btn.onclick = tutoExit; body.appendChild(btn); }
 }
@@ -1375,6 +1380,7 @@ function tutoExit() { tuto.on = false; $('tutobox').style.display = 'none'; $('o
 let selectedId = null;
 let draw = null, sheetMode = 'info', toastTimer = null, shownOut = false, shownWin = false;
 let aim = null, buyKind = null; // aim = 미사일 조준 {x, y}, buyKind = 'n'|'f' 사는 중인 병종 // 길 그리기 중인 정보, 정보창 모드(info | send)
+let sheetOpenAt = 0, sheetShownId = null; // 정보창이 열린 시각·현재 보이는 땅 (유령 클릭 가드용)
 function renderAll() {
   if (!state) return;
   if (state.phase === 'lobby') { showScreen('lobby'); renderLobby(); return; }
@@ -1500,11 +1506,12 @@ function troopText(g, id) { // 땅의 병종 숫자: 육군 N (해군 N) (공군
 }
 function renderSheet() {
   const sh = $('sheet');
-  if (!selectedId || draw || aim) { sh.classList.remove('open'); return; }
+  if (!selectedId || draw || aim) { sh.classList.remove('open'); sheetShownId = null; return; }
   const land = LAND_BY_ID[selectedId], g = state.g, owner = state.picks[selectedId];
   const V = g ? vis(tickNow()) : null, vo = V ? V.owner(selectedId) : owner; // vo = 눈에 보이는 주인
   const isCap = !!g && vo !== undefined && V.cap(vo) === selectedId;
   sh.classList.add('open'); $('startbtn').disabled = false;
+  if (selectedId !== sheetShownId) { sheetShownId = selectedId; sheetOpenAt = Date.now(); } // 정보창이 (새로) 열린 순간 기록
   $('landname').textContent = land.name + (isCap ? ' (수도)' : '');
   const ow = $('owner'); ow.textContent = ''; ow.append(document.createTextNode('주인: '));
   if (vo === undefined) ow.append(document.createTextNode('없음'));
@@ -2079,6 +2086,7 @@ $('harborbtn').onclick = () => {
   aim = { kind: 'harbor', land: selectedId }; selectedId = null; sheetMode = 'info'; renderAll();
 };
 $('passbtn').onclick = () => { aim = { kind: 'passage' }; selectedId = null; sheetMode = 'info'; renderAll(); };
+$('sheet').addEventListener('click', e => { if (Date.now() - sheetOpenAt < SHEET_GUARD_MS) { e.stopPropagation(); e.preventDefault(); } }, true); // 정보창 열린 직후 400ms 동안 정보창 안 버튼 눌림 무시
 // --- 해군·공군 사기 ---
 let buyLand = null;
 $('navybtn').onclick = () => openBuy('n');
