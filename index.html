@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>나라키우기</title>
 <!-- 홈 화면 아이콘 (아이폰 사파리·안드로이드 크롬 '홈 화면에 추가'). 아이콘 PNG는 이 파일과 같은 폴더에 둘 것 -->
-<link rel="apple-touch-icon" sizes="180x180" href="icon-teal-180.png">
-<link rel="icon" type="image/png" sizes="512x512" href="icon-teal-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="nara-final-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="nara-final-512.png">
 <meta name="apple-mobile-web-app-title" content="나라키우기">
 <meta name="application-name" content="나라키우기">
+<link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIuuCmOudvO2CpOyasOq4sCIsICJzaG9ydF9uYW1lIjogIuuCmOudvO2CpOyasOq4sCIsICJpY29ucyI6IFt7InNyYyI6ICJuYXJhLWZpbmFsLTUxMi5wbmciLCAic2l6ZXMiOiAiNTEyeDUxMiIsICJ0eXBlIjogImltYWdlL3BuZyJ9LCB7InNyYyI6ICJuYXJhLWZpbmFsLTE4MC5wbmciLCAic2l6ZXMiOiAiMTgweDE4MCIsICJ0eXBlIjogImltYWdlL3BuZyJ9XX0=">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b262c;color:#eceff1;font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -236,7 +237,7 @@ const SELECT_STROKE_PX = 3;        // 선택한 땅 테두리 굵기
 const COLOR_SEA = '#1b262c';
 const COLOR_LAND_NONE = '#cfd8dc'; // 주인 없는 땅
 const GAME_NAME = '나라키우기';    // 게임 이름
-const GAME_VERSION = 'v0.0.8.1';   // 로비에 보이는 버전
+const GAME_VERSION = 'v0.0.8.2';   // 로비에 보이는 버전
 const GAME_SUBTITLE = '한반도 전쟁'; // 로비의 부제
 const COLOR_LAND_STROKE = '#455a64';
 const COLOR_SELECT_STROKE = '#ffffff';
@@ -374,6 +375,7 @@ const LAND_COUNT_FONT_PX = 12;     // 땅 위 병력 숫자 글자 크기
 const COLOR_COUNT_NEUTRAL = '#607d8b'; // 중립 땅 병력 숫자 바탕색
 const HUD_REFRESH_MS = 500;        // 초당 생성 수 글자를 다시 계산하는 간격 (ms)
 const SHEET_GUARD_MS = 400;        // 정보창이 열린 직후 이 시간 동안은 정보창 안 버튼 눌림을 무시 (터치 유령 클릭 방지)
+const TOAST_GAP_PX = 6;            // 튜토리얼에서 토스트를 안내 상자 아래로 띄울 때의 간격 (px)
 const TERRAIN_DEFS = [          // 산·강 선 (경도, 위도). passages = 통로(산은 고개, 강은 다리) 대략 위치, 가장 가까운 선 위로 맞춰짐
   { kind: 'mountain', name: '태백산맥',
     pts: [[127.35,38.95],[127.8,38.8],[128.2,38.5],[128.45,38.15],[128.55,37.8],[128.75,37.4],[128.95,37.1],[129.05,36.7],[129.1,36.3],[129.15,35.9],[129.3,35.55],[129.6,35.2]],
@@ -1393,6 +1395,9 @@ function renderAll() {
 }
 function toast(t) {
   const e = $('toast'); e.textContent = t; e.style.display = 'block';
+  const box = $('tutobox'); // 튜토리얼 안내 상자가 보이면 그 아래에, 아니면 기본 위치
+  if (box && getComputedStyle(box).display !== 'none') e.style.top = (box.offsetTop + box.offsetHeight + TOAST_GAP_PX) + 'px';
+  else e.style.top = '';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.style.display = 'none'; }, TOAST_MS);
 }
 function vis(T) { // 눈에 보이는 상태. 전투 연출이 끝나기 전에는 옛 주인·옛 수도·살아 있음으로 보임 (계산 결과는 이미 처리됨)
@@ -1517,7 +1522,7 @@ function renderSheet() {
   if (vo === undefined) ow.append(document.createTextNode('없음'));
   else ow.append(playerChip(state, vo), document.createTextNode(playerById(state, vo).name));
   $('troops').textContent = g ? troopText(g, selectedId) : '';
-  const T = tickNow();
+  const T = g ? tickNow() : 0; // state.g 없을 때(시작지 선택 단계)는 tickNow를 건너뜀 (아래 모드 결정 줄은 끝까지 실행)
   $('naki').textContent = g && owner !== undefined
     ? '쌓인 나키: ' + fmtNaki(accAt(state, selectedId, T)) + ' / ' + Math.floor(moneyLimit(state, selectedId, T)) + ' · 초당 +' + moneyPerSec(state, selectedId, T).toFixed(1)
     : '';
@@ -1528,6 +1533,7 @@ function renderSheet() {
   $('startbtn').style.display = canPick ? '' : 'none';
   const infoBtns = mineLand && sheetMode === 'info';
   $('sbtns').style.display = infoBtns ? 'grid' : 'none';
+  if (state.phase === 'pick') $('sbtns').style.display = 'none'; // 안전장치: 시작지 선택 중엔 정보버튼 그리드 확실히 숨김 (이전 판 잔상 방지)
   if (infoBtns) {
     const era = g.era[me], moving = g.moves.some(m => m.owner === me);
     const hasHarbor = !!g.harbor[selectedId], myNavy = hasHarbor && g.navOwner[selectedId] === me && g.nav[selectedId] > 0;
